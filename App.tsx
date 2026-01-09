@@ -7,12 +7,13 @@ import AdminDashboard from './views/AdminDashboard';
 import Sidebar from './components/Sidebar';
 
 const App: React.FC = () => {
-  // Set ADMIN as default since Applicant Dashboard is removed
   const [currentRole, setCurrentRole] = useState<UserRole>(UserRole.ADMIN);
   const [applicants, setApplicants] = useState<Applicant[]>(MOCK_APPLICANTS);
   
-  // For demo: picking a specific recommender context
-  const [selectedRecommenderId, setSelectedRecommenderId] = useState<string>(MOCK_APPLICANTS[0].recommenders[1].id);
+  // 추천인 시뮬레이션을 위한 초기 ID 선택 (데이터가 있을 경우)
+  const [selectedRecommenderId, setSelectedRecommenderId] = useState<string>(
+    MOCK_APPLICANTS[0]?.recommenders[1]?.id || ''
+  );
 
   const handleUpdateRecommendation = (recId: string, content: string, isRecommended: boolean, signature: string, fileName?: string) => {
     setApplicants(prev => prev.map(app => ({
@@ -45,7 +46,14 @@ const App: React.FC = () => {
     const applicant = applicants.find(a => a.id === applicantId);
     if (!applicant) return;
     if (!confirm(`지원자 [${applicant.name}] 교수님의 모든 정보와 추천서 요청이 영구히 삭제됩니다. 계속하시겠습니까?`)) return;
+    
     setApplicants(prev => prev.filter(a => a.id !== applicantId));
+    
+    // 만약 현재 선택된 추천인이 삭제된 지원자의 추천인이었다면 초기화
+    const isRelated = applicant.recommenders.some(r => r.id === selectedRecommenderId);
+    if (isRelated) {
+      setSelectedRecommenderId('');
+    }
   };
 
   const handleAddRecommender = (applicantId: string, newRec: Omit<Recommender, 'id' | 'status' | 'applicantId'>) => {
@@ -71,15 +79,36 @@ const App: React.FC = () => {
         recommenders: app.recommenders.filter(r => r.id !== recId)
       };
     }));
+    
+    // 현재 시뮬레이션 중인 추천인이 삭제된 경우 초기화
+    if (selectedRecommenderId === recId) {
+      setSelectedRecommenderId('');
+    }
   };
 
   const renderView = () => {
     switch (currentRole) {
       case UserRole.RECOMMENDER:
-        const currentRec = applicants
-          .flatMap(a => a.recommenders)
-          .find(r => r.id === selectedRecommenderId)!;
-        const appForRec = applicants.find(a => a.id === currentRec.applicantId)!;
+        const allRecommenders = applicants.flatMap(a => a.recommenders);
+        const currentRec = allRecommenders.find(r => r.id === selectedRecommenderId);
+        
+        if (!currentRec) {
+          return (
+            <div className="bg-white p-12 rounded-2xl shadow-sm border border-slate-200 text-center">
+              <p className="text-slate-500 mb-4">현재 선택된 시뮬레이션 추천인이 없거나 삭제되었습니다.</p>
+              <button 
+                onClick={() => setCurrentRole(UserRole.ADMIN)}
+                className="text-blue-900 font-bold underline"
+              >
+                관리자 페이지로 이동하여 추천인을 선택하거나 생성하세요.
+              </button>
+            </div>
+          );
+        }
+
+        const appForRec = applicants.find(a => a.id === currentRec.applicantId);
+        if (!appForRec) return <div className="p-8 text-center text-slate-500">대상 지원자를 찾을 수 없습니다.</div>;
+
         return (
           <RecommenderView 
             recommender={currentRec} 
@@ -88,7 +117,7 @@ const App: React.FC = () => {
           />
         );
       case UserRole.ADMIN:
-      case UserRole.APPLICANT: // Fallback to admin if applicant view is somehow triggered
+      case UserRole.APPLICANT:
         return (
           <AdminDashboard 
             applicants={applicants} 
@@ -99,7 +128,7 @@ const App: React.FC = () => {
           />
         );
       default:
-        return <div>페이지를 찾을 수 없습니다.</div>;
+        return <div className="p-8 text-center text-slate-500">페이지를 찾을 수 없습니다.</div>;
     }
   };
 
