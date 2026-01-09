@@ -8,6 +8,7 @@ interface AdminDashboardProps {
   onDeleteApplicant: (id: string) => void;
   onAddRecommender: (applicantId: string, rec: Omit<Recommender, 'id' | 'status' | 'applicantId'>) => void;
   onDeleteRecommender: (applicantId: string, recId: string) => void;
+  onSimulateRecommender: (recId: string) => void;
 }
 
 const AdminDashboard: React.FC<AdminDashboardProps> = ({ 
@@ -15,7 +16,8 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onAddApplicant,
   onDeleteApplicant,
   onAddRecommender, 
-  onDeleteRecommender 
+  onDeleteRecommender,
+  onSimulateRecommender
 }) => {
   const [expandedAppId, setExpandedAppId] = useState<string | null>(null);
   const [showAddRecModal, setShowAddRecModal] = useState<string | null>(null);
@@ -42,9 +44,10 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const handleCopyLink = (recId: string) => {
-    const link = `https://ar-pro.edu/recommend/${recId}`;
+    // 실제 환경에서는 도메인이 붙은 고유 URL이 생성됩니다.
+    const link = `${window.location.origin}/recommend/${recId}`;
     navigator.clipboard.writeText(link);
-    alert('추천서 작성 고유 링크가 클립보드에 복사되었습니다.');
+    alert('추천서 작성 고유 링크가 클립보드에 복사되었습니다.\n이 링크는 추천인에게 발송되는 전용 URL입니다.');
   };
 
   const simulateEmailSend = (email: string, name: string) => {
@@ -81,14 +84,12 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return;
     }
 
-    // CSV headers
     const headers = [
       '지원자 성명', '지원자 소속', '현재 직위', '대상 직위', '마감일',
       '추천인 성명', '추천인 소속', '추천인 직위', '이메일', '상태', 
       '추천 여부', '제출일', '추천 내용', '서명'
     ];
 
-    // Build rows
     const rows = applicants.flatMap(app => {
       if (app.recommenders.length === 0) {
         return [[
@@ -106,13 +107,11 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
       ]);
     });
 
-    // Create CSV content
     const csvContent = [
-      '\uFEFF' + headers.join(','), // Add BOM for Excel UTF-8 support
+      '\uFEFF' + headers.join(','), 
       ...rows.map(row => row.map(cell => `"${cell}"`).join(','))
     ].join('\n');
 
-    // Create blob and download
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -293,28 +292,44 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                               {rec.isRecommended ? '적극 추천' : '추천 보류'}
                                             </span>
                                           </div>
-                                          <button 
-                                            onClick={() => setSelectedRecDetail(rec)}
-                                            className="w-full mt-1 py-1.5 bg-white border border-blue-200 text-blue-900 text-[11px] font-bold rounded-lg hover:bg-blue-100 transition shadow-sm"
-                                          >
-                                            추천서 내용 확인
-                                          </button>
+                                          <div className="grid grid-cols-2 gap-2 mt-1">
+                                            <button 
+                                              onClick={() => setSelectedRecDetail(rec)}
+                                              className="py-1.5 bg-white border border-blue-200 text-blue-900 text-[10px] font-bold rounded-lg hover:bg-blue-100 transition shadow-sm"
+                                            >
+                                              내용 확인
+                                            </button>
+                                            <button 
+                                              onClick={() => onSimulateRecommender(rec.id)}
+                                              className="py-1.5 bg-blue-900 text-white text-[10px] font-bold rounded-lg hover:bg-blue-800 transition shadow-sm"
+                                            >
+                                              작성 완료폼 확인
+                                            </button>
+                                          </div>
                                         </div>
                                       ) : (
-                                        <>
+                                        <div className="space-y-2">
                                           <button 
-                                            onClick={() => handleCopyLink(rec.id)}
-                                            className="w-full py-2.5 bg-blue-50 text-blue-700 text-xs font-bold rounded-lg hover:bg-blue-100 transition flex items-center justify-center gap-2"
+                                            onClick={() => onSimulateRecommender(rec.id)}
+                                            className="w-full py-2.5 bg-blue-900 text-white text-xs font-bold rounded-lg hover:bg-blue-800 transition flex items-center justify-center gap-2 shadow-sm border border-blue-950"
                                           >
-                                            <span>🔗</span> 전용 링크 복사
+                                            <span>✍️</span> 작성 페이지 체험
                                           </button>
-                                          <button 
-                                            onClick={() => simulateEmailSend(rec.email, rec.name)}
-                                            className="w-full py-2.5 border border-slate-200 text-slate-600 text-xs font-bold rounded-lg hover:bg-slate-50 transition"
-                                          >
-                                            초대 메일 재발송
-                                          </button>
-                                        </>
+                                          <div className="grid grid-cols-2 gap-2">
+                                             <button 
+                                              onClick={() => handleCopyLink(rec.id)}
+                                              className="py-2.5 bg-blue-50 text-blue-700 text-[11px] font-bold rounded-lg hover:bg-blue-100 transition border border-blue-100"
+                                            >
+                                              링크 복사
+                                            </button>
+                                            <button 
+                                              onClick={() => simulateEmailSend(rec.email, rec.name)}
+                                              className="py-2.5 border border-slate-200 text-slate-600 text-[11px] font-bold rounded-lg hover:bg-slate-50 transition"
+                                            >
+                                              메일 재발송
+                                            </button>
+                                          </div>
+                                        </div>
                                       )}
                                     </div>
                                   </div>

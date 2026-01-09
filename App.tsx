@@ -10,7 +10,7 @@ const App: React.FC = () => {
   const [currentRole, setCurrentRole] = useState<UserRole>(UserRole.ADMIN);
   const [applicants, setApplicants] = useState<Applicant[]>(MOCK_APPLICANTS);
   
-  // 추천인 시뮬레이션을 위한 초기 ID 선택 (데이터가 있을 경우)
+  // 추천인 시뮬레이션을 위한 현재 선택된 추천인 ID
   const [selectedRecommenderId, setSelectedRecommenderId] = useState<string>(
     MOCK_APPLICANTS[0]?.recommenders[1]?.id || ''
   );
@@ -49,9 +49,7 @@ const App: React.FC = () => {
     
     setApplicants(prev => prev.filter(a => a.id !== applicantId));
     
-    // 만약 현재 선택된 추천인이 삭제된 지원자의 추천인이었다면 초기화
-    const isRelated = applicant.recommenders.some(r => r.id === selectedRecommenderId);
-    if (isRelated) {
+    if (applicant.recommenders.some(r => r.id === selectedRecommenderId)) {
       setSelectedRecommenderId('');
     }
   };
@@ -80,10 +78,15 @@ const App: React.FC = () => {
       };
     }));
     
-    // 현재 시뮬레이션 중인 추천인이 삭제된 경우 초기화
     if (selectedRecommenderId === recId) {
       setSelectedRecommenderId('');
     }
+  };
+
+  const handleSimulateRecommender = (recId: string) => {
+    setSelectedRecommenderId(recId);
+    setCurrentRole(UserRole.RECOMMENDER);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const renderView = () => {
@@ -125,6 +128,7 @@ const App: React.FC = () => {
             onDeleteApplicant={handleDeleteApplicant}
             onAddRecommender={handleAddRecommender}
             onDeleteRecommender={handleDeleteRecommender}
+            onSimulateRecommender={handleSimulateRecommender}
           />
         );
       default:
@@ -141,7 +145,10 @@ const App: React.FC = () => {
       <main className="flex-1 p-8 lg:ml-64 overflow-y-auto">
         <header className="mb-8 flex justify-between items-center border-b border-slate-200 pb-4">
           <div>
-            <h1 className="text-2xl font-bold text-blue-900">AcademiaRank Pro</h1>
+            <div className="flex items-center gap-2">
+               <h1 className="text-2xl font-bold text-blue-900">AcademiaRank Pro</h1>
+               <span className="text-[10px] bg-amber-100 text-amber-700 px-2 py-0.5 rounded font-bold">MVP v1.0</span>
+            </div>
             <p className="text-slate-500 text-sm">교수 직급 승진 추천서 종합 관리 시스템</p>
           </div>
           <div className="flex items-center gap-4">
